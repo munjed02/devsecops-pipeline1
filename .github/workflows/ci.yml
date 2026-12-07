@@ -56,3 +56,35 @@ jobs:
           docker tag devsecops-api:ci ghcr.io/munjed02/devsecops-pipeline1:${{ github.sha }}
           docker push ghcr.io/munjed02/devsecops-pipeline1:latest
           docker push ghcr.io/munjed02/devsecops-pipeline1:${{ github.sha }}
+
+  deploy-staging:
+    needs: build-and-test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      packages: read
+
+    steps:
+      - name: Login to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Pull and Deploy
+        run: |
+          IMAGE=ghcr.io/munjed02/devsecops-pipeline1:${{ github.sha }}
+          docker pull "$IMAGE"
+          docker run -d --name staging-api -p 127.0.0.1:8086:8080 "$IMAGE"
+
+      - name: Verify Deployment
+        run: |
+          curl --fail --retry 15 --retry-connrefused --retry-delay 2 http://localhost:8086/health
+
+      - name: Cleanup
+        if: always()
+        run: |
+          docker rm -f staging-api || true
+          docker logout ghcr.io
