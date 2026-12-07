@@ -81,10 +81,8 @@ jobs:
 
       - name: Verify Deployment
         run: |
-          curl --fail --retry 15 --retry-connrefused --retry-delay 2 http://localhost:8086/health
-
+         curl --fail --retry 15 --retry-all-errors --retry-delay 2 --max-time 5 http://127.0.0.1:8086/health
       - name: Cleanup
         if: always()
-        run: |
-          docker rm -f staging-api || true
+        run: docker rm -f staging-api || true
           docker logout ghcr.io
