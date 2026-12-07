@@ -1,0 +1,36 @@
+name: DevSecOps CI Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v6
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore Dependencies
+        run: dotnet restore DevSecOps.sln
+
+      - name: Build Application
+        run: dotnet build DevSecOps.sln -c Release --no-restore
+
+      - name: Run Automated Tests
+        run: dotnet test DevSecOps.sln -c Release --no-build
+
+      - name: Build Docker Image
+        run: docker build -t devsecops-api:ci .
