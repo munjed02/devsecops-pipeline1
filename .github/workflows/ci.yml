@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  packages: write
 
 jobs:
   build-and-test:
@@ -33,7 +34,7 @@ jobs:
         run: dotnet test DevSecOps.sln -c Release --no-build
 
       - name: Build Docker Image
-        run: docker build -t devsecops-api:ci . 
+        run: docker build -t devsecops-api:ci .
 
       - name: Trivy Security Scan
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
@@ -44,3 +45,14 @@ jobs:
           ignore-unfixed: false
           vuln-type: 'os,library'
           severity: 'HIGH,CRITICAL'
+
+      - name: Publish to GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker tag devsecops-api:ci ghcr.io/munjed02/devsecops-pipeline1:latest
+          docker tag devsecops-api:ci ghcr.io/munjed02/devsecops-pipeline1:${{ github.sha }}
+          docker push ghcr.io/munjed02/devsecops-pipeline1:latest
+          docker push ghcr.io/munjed02/devsecops-pipeline1:${{ github.sha }}
